@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 222 47% 7%;
+  --foreground: 210 40% 98%;
+  --card: 225 39% 11%;
+  --card-foreground: 210 40% 98%;
+  --popover: 225 39% 11%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 153 64% 48%;
+  --primary-foreground: 156 100% 9%;
+  --secondary: 213 27% 16%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 218 24% 18%;
+  --muted-foreground: 215 20% 70%;
+  --accent: 28 92% 56%;
+  --accent-foreground: 24 100% 10%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 215 28% 20%;
+  --input: 215 28% 20%;
+  --ring: 153 64% 48%;
+  --radius: 1rem;
+}
+
+* {
+  @apply border-border;
+}
+
+body {
+  @apply min-h-screen bg-background text-foreground antialiased;
+  background-image:
+    radial-gradient(circle at top, rgba(16, 185, 129, 0.16), transparent 26%),
+    linear-gradient(180deg, rgba(2, 6, 23, 0.4), rgba(2, 6, 23, 0.95)),
+    linear-gradient(120deg, rgba(249, 115, 22, 0.08), transparent 30%);
+}
+
+.bg-grid {
+  background-image: theme("backgroundImage.genie-grid");
+  background-size: 26px 26px;
+}
