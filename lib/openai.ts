@@ -6,13 +6,13 @@ const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
 
+const generatedQuestionSchema = z.object({
+  question: z.string().min(5),
+  expectedTags: z.array(z.string()).default([])
+});
+
 const questionsSchema = z.object({
-  questions: z.array(
-    z.object({
-      question: z.string().min(5),
-      expectedTags: z.array(z.string()).default([])
-    })
-  ).length(20)
+  questions: z.array(generatedQuestionSchema)
 });
 
 const evaluationSchema = z.object({
@@ -55,11 +55,12 @@ export async function generateInterviewQuestions(input: {
   experience: string;
   interviewType: string;
   difficulty: string;
+  totalQuestions: number;
   resumeText: string;
   companyFocus?: string;
 }) {
   const json = await createJson(`
-Generate exactly 20 interview questions as JSON.
+Generate exactly ${input.totalQuestions} interview questions as JSON.
 Technology: ${input.technology}
 Experience: ${input.experience}
 Interview type: ${input.interviewType}
@@ -80,25 +81,39 @@ Rules:
 }`);
 
   const parsed = questionsSchema.safeParse(safeJsonParse(json));
-  if (!parsed.success) {
+  if (!parsed.success || parsed.data.questions.length !== input.totalQuestions) {
     throw new Error("Failed to generate interview questions.");
   }
 
   return parsed.data.questions;
 }
 
-export async function evaluateInterviewAnswer(input: {
-  question: string;
-  answer: string;
+export async function evaluateInterviewAnswers(input: {
   technology: string;
   experience: string;
+  answers: Array<{
+    questionId: string;
+    question: string;
+    answer: string;
+  }>;
 }) {
+  const dynamicEvaluationSchema = z.object({
+    evaluations: z.array(
+      z.object({
+        questionId: z.string(),
+        score: z.number().min(0).max(10),
+        feedback: z.string(),
+        improvements: z.array(z.string())
+      })
+    )
+  });
+
   const json = await createJson(`
-Evaluate the candidate answer for a technical interview.
+Evaluate all candidate answers for a technical interview.
 Technology: ${input.technology}
 Experience: ${input.experience}
-Question: ${input.question}
-Answer: ${input.answer}
+Answers:
+${JSON.stringify(input.answers)}
 
 Score from 0 to 10 using:
 - Technical Accuracy
@@ -109,30 +124,36 @@ Score from 0 to 10 using:
 
 Return this JSON shape:
 {
-  "score": 0,
-  "feedback": "string",
-  "improvements": ["string"]
+  "evaluations": [
+    {
+      "questionId": "string",
+      "score": 0,
+      "feedback": "string",
+      "improvements": ["string"]
+    }
+  ]
 }`);
 
-  const parsed = evaluationSchema.safeParse(safeJsonParse(json));
-  if (!parsed.success) {
-    throw new Error("Failed to evaluate answer.");
+  const parsed = dynamicEvaluationSchema.safeParse(safeJsonParse(json));
+  if (!parsed.success || parsed.data.evaluations.length !== input.answers.length) {
+    throw new Error("Failed to evaluate interview answers.");
   }
 
-  return parsed.data;
+  return parsed.data.evaluations;
 }
 
 export async function generateFinalReport(input: {
   technology: string;
   interviewType: string;
   totalScore: number;
+  totalPossibleScore: number;
   answers: Array<{ question: string; answer: string; score: number; feedback: string }>;
 }) {
   const json = await createJson(`
 Create a concise but specific final interview report.
 Technology: ${input.technology}
 Interview type: ${input.interviewType}
-Total score: ${input.totalScore}/200
+Total score: ${input.totalScore}/${input.totalPossibleScore}
 Answers:
 ${JSON.stringify(input.answers)}
 

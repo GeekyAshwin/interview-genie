@@ -1,7 +1,7 @@
 import { InterviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { extractResumeText } from "@/lib/resume";
-import { evaluateInterviewAnswer, generateFinalReport, generateInterviewQuestions } from "@/lib/openai";
+import { evaluateInterviewAnswers, generateFinalReport, generateInterviewQuestions } from "@/lib/openai";
 
 export async function createInterview(params: {
   userId: string;
@@ -10,6 +10,7 @@ export async function createInterview(params: {
   experience: string;
   interviewType: string;
   difficulty: string;
+  totalQuestions: number;
   companyFocus?: string;
   resumeFile?: File | null;
 }) {
@@ -35,6 +36,7 @@ export async function createInterview(params: {
     experience: params.experience,
     interviewType: params.interviewType,
     difficulty: params.difficulty,
+    totalQuestions: params.totalQuestions,
     resumeText,
     companyFocus: params.companyFocus
   });
@@ -47,6 +49,7 @@ export async function createInterview(params: {
       experience: params.experience,
       interviewType: params.interviewType,
       difficulty: params.difficulty,
+      totalQuestions: params.totalQuestions,
       companyFocus: params.companyFocus,
       resumeUploadId,
       questions: {
@@ -81,17 +84,16 @@ export async function submitInterviewAnswer(params: {
     throw new Error("Interview not found.");
   }
 
+  if (interview.status === InterviewStatus.COMPLETED) {
+    return {
+      completed: true
+    };
+  }
+
   const question = interview.questions.find((item) => item.id === params.questionId);
   if (!question) {
     throw new Error("Question not found.");
   }
-
-  const evaluation = await evaluateInterviewAnswer({
-    question: question.question,
-    answer: params.answer,
-    technology: interview.customTechnology || interview.technology,
-    experience: interview.experience
-  });
 
   await prisma.answer.upsert({
     where: { questionId: params.questionId },
@@ -99,15 +101,15 @@ export async function submitInterviewAnswer(params: {
       interviewId: interview.id,
       questionId: params.questionId,
       answer: params.answer,
-      score: evaluation.score,
-      feedback: evaluation.feedback,
-      improvements: evaluation.improvements
+      score: 0,
+      feedback: "",
+      improvements: []
     },
     update: {
       answer: params.answer,
-      score: evaluation.score,
-      feedback: evaluation.feedback,
-      improvements: evaluation.improvements
+      score: 0,
+      feedback: "",
+      improvements: []
     }
   });
 
@@ -115,17 +117,15 @@ export async function submitInterviewAnswer(params: {
     where: { interviewId: interview.id }
   });
 
-  const totalScore = answers.reduce((sum, answer) => sum + answer.score, 0);
-  const averageScore = answers.length ? totalScore / answers.length : 0;
-  const completed = answers.length >= 20;
+  const completed = answers.length >= interview.totalQuestions;
 
   await prisma.interview.update({
     where: { id: interview.id },
     data: {
-      totalScore,
-      averageScore,
-      status: completed ? InterviewStatus.COMPLETED : InterviewStatus.IN_PROGRESS,
-      completedAt: completed ? new Date() : null
+      totalScore: 0,
+      averageScore: 0,
+      status: InterviewStatus.IN_PROGRESS,
+      completedAt: null
     }
   });
 
@@ -136,16 +136,67 @@ export async function submitInterviewAnswer(params: {
       orderBy: { createdAt: "asc" }
     });
 
+    const evaluations = await evaluateInterviewAnswers({
+      technology: interview.customTechnology || interview.technology,
+      experience: interview.experience,
+      answers: answerDetails.map((item) => ({
+        questionId: item.questionId,
+        question: item.question.question,
+        answer: item.answer
+      }))
+    });
+
+    const evaluationMap = new Map(evaluations.map((item) => [item.questionId, item]));
+
+    await prisma.$transaction(
+      answerDetails.map((item) =>
+        prisma.answer.update({
+          where: { id: item.id },
+          data: {
+            score: evaluationMap.get(item.questionId)?.score ?? 0,
+            feedback: evaluationMap.get(item.questionId)?.feedback ?? "",
+            improvements: evaluationMap.get(item.questionId)?.improvements ?? []
+          }
+        })
+      )
+    );
+
+    const evaluatedAnswers = answerDetails.map((item) => {
+      const evaluation = evaluationMap.get(item.questionId);
+      return {
+        ...item,
+        score: evaluation?.score ?? 0,
+        feedback: evaluation?.feedback ?? ""
+      };
+    });
+
+    const totalScore = evaluatedAnswers.reduce((sum, item) => sum + item.score, 0);
+    const averageScore = evaluatedAnswers.length ? totalScore / evaluatedAnswers.length : 0;
+    const totalPossibleScore = interview.totalQuestions * 10;
+
     const report = await generateFinalReport({
       technology: interview.customTechnology || interview.technology,
       interviewType: interview.interviewType,
       totalScore,
-      answers: answerDetails.map((item) => ({
+      totalPossibleScore,
+      answers: evaluatedAnswers.map((item) => ({
         question: item.question.question,
         answer: item.answer,
         score: item.score,
         feedback: item.feedback
       }))
+    });
+
+    const coinReward = totalScore >= Math.ceil(totalPossibleScore * 0.75) ? 50 : 0;
+
+    await prisma.interview.update({
+      where: { id: interview.id },
+      data: {
+        totalScore,
+        averageScore,
+        status: InterviewStatus.COMPLETED,
+        completedAt: new Date()
+      }
     });
 
     await prisma.report.upsert({
@@ -170,13 +221,20 @@ export async function submitInterviewAnswer(params: {
         summary: report.summary
       }
     });
+
+    if (coinReward > 0) {
+      await prisma.user.update({
+        where: { id: interview.userId },
+        data: {
+          genieCoins: {
+            increment: coinReward
+          }
+        }
+      });
+    }
   }
 
-  const nextQuestion = interview.questions.find((item) => item.order === question.order + 1);
-
   return {
-    evaluation,
-    completed,
-    nextQuestionId: nextQuestion?.id ?? null
+    completed
   };
 }

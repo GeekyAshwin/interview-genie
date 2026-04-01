@@ -16,6 +16,7 @@ const experiences = [
 ];
 const interviewTypes = ["Technical", "HR", "System Design", "Mixed"];
 const difficultyLevels = ["Easy", "Medium", "Hard"];
+const questionCountOptions = [5, 10, 15, 20, 50];
 
 export function InterviewSetupForm() {
   const router = useRouter();
@@ -102,6 +103,21 @@ export function InterviewSetupForm() {
               {difficultyLevels.map((item) => (
                 <option key={item} value={item}>
                   {item}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="totalQuestions">Select questions</Label>
+            <select
+              className="flex h-11 w-full rounded-xl border bg-background/60 px-3 text-sm"
+              id="totalQuestions"
+              name="totalQuestions"
+              defaultValue="10"
+            >
+              {questionCountOptions.map((item) => (
+                <option key={item} value={item}>
+                  {item} Questions
                 </option>
               ))}
             </select>

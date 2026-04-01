@@ -29,14 +29,15 @@ const styles = StyleSheet.create({
 export function InterviewReportPdf({
   interview
 }: {
-  interview: {
-    technology: string;
-    customTechnology: string | null;
-    interviewType: string;
-    totalScore: number;
-    answers: Array<{
-      answer: string;
-      score: number;
+    interview: {
+      technology: string;
+      customTechnology: string | null;
+      interviewType: string;
+      totalScore: number;
+      totalQuestions: number;
+      answers: Array<{
+        answer: string;
+        score: number;
       feedback: string;
       question: { order: number; question: string };
     }>;
@@ -57,7 +58,7 @@ export function InterviewReportPdf({
           <Text style={styles.title}>Interview Genie Report</Text>
           <Text>{interview.customTechnology || interview.technology}</Text>
           <Text>{interview.interviewType}</Text>
-          <Text>Total Score: {interview.totalScore} / 200</Text>
+          <Text>Total Score: {interview.totalScore} / {interview.totalQuestions * 10}</Text>
         </View>
 
         <View style={styles.section}>

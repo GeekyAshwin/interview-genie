@@ -12,7 +12,7 @@ const features = [
   },
   {
     title: "Actionable evaluation",
-    description: "Score every answer on accuracy, clarity, depth, and best-practice awareness with study guidance.",
+    description: "Complete the full mock interview, then get a polished final report with strengths, gaps, and study guidance.",
     icon: ChartNoAxesCombined
   },
   {
@@ -69,7 +69,7 @@ export default function HomePage() {
                 <p className="mb-2 text-sm text-primary">Live Interview Snapshot</p>
                 <p className="text-lg font-semibold">Next.js Senior Frontend Interview</p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  20 questions - AI scoring - resume aware - progressive difficulty
+                  Dynamic question counts - final AI evaluation - resume aware - progressive difficulty
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">

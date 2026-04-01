@@ -14,7 +14,8 @@ export async function registerUser(input: { name: string; email: string; passwor
     data: {
       name: input.name,
       email: input.email,
-      password
+      password,
+      genieCoins: 50
     }
   });
 }

@@ -17,6 +17,7 @@ export async function POST(request: Request) {
       experience: formData.get("experience"),
       interviewType: formData.get("interviewType"),
       difficulty: formData.get("difficulty"),
+      totalQuestions: formData.get("totalQuestions"),
       companyFocus: formData.get("companyFocus") || undefined
     });
 

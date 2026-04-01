@@ -13,6 +13,7 @@ model User {
   email         String              @unique
   password      String?
   image         String?
+  genieCoins    Int                 @default(50)
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   accounts      Account[]
@@ -85,6 +86,7 @@ model Interview {
   experience       String
   interviewType    String
   difficulty       String
+  totalQuestions   Int             @default(20)
   companyFocus     String?
   totalScore       Int             @default(0)
   averageScore     Float           @default(0)

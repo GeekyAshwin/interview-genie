@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 
 interface Question {
   id: string;
@@ -25,14 +27,25 @@ export function QuestionPlayer({
   const router = useRouter();
   const [index, setIndex] = useState(startingIndex);
   const [answer, setAnswer] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [score, setScore] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const currentQuestion = questions[index];
   const progress = useMemo(() => ((index + 1) / questions.length) * 100, [index, questions.length]);
 
+  const appendTranscript = useCallback((transcript: string) => {
+    setAnswer((current) => (current ? `${current} ${transcript}` : transcript));
+  }, []);
+
+  const { isSupported, isListening, startListening, stopListening } = useSpeechRecognition(appendTranscript);
+
   async function submitAnswer() {
+    if (!currentQuestion) {
+      return;
+    }
+
     setLoading(true);
+    setError(null);
+
     const response = await fetch("/api/interview/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -46,24 +59,17 @@ export function QuestionPlayer({
     setLoading(false);
 
     if (!response.ok) {
-      setFeedback(result.error ?? "Unable to submit answer.");
+      setError(result.error ?? "Unable to submit answer.");
       return;
     }
 
-    setFeedback(result.evaluation.feedback);
-    setScore(result.evaluation.score);
-
-    if (result.completed) {
+    if (result.completed || index === questions.length - 1) {
       router.push(`/interview/result/${interviewId}`);
       return;
     }
 
-    setTimeout(() => {
-      setAnswer("");
-      setFeedback(null);
-      setScore(null);
-      setIndex((value) => value + 1);
-    }, 1200);
+    setAnswer("");
+    setIndex((value) => value + 1);
   }
 
   return (
@@ -77,21 +83,32 @@ export function QuestionPlayer({
       <CardContent className="space-y-6">
         <Progress value={progress} />
         <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
-          Timer-ready flow: add a per-question countdown or voice input on top of this component without changing the interview API.
+          Focus on completing the full interview. AI evaluation appears only on the final results page.
         </div>
-        <Textarea
-          placeholder="Write your answer as if you're explaining it to an interviewer."
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-        />
-        {feedback ? (
-          <div className="rounded-2xl border bg-secondary/50 p-4">
-            <p className="font-medium">AI feedback {score !== null ? `- ${score}/10` : ""}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{feedback}</p>
+        <div className="space-y-3">
+          <Textarea
+            placeholder="Write your answer as if you're explaining it to an interviewer."
+            value={answer}
+            onChange={(event) => setAnswer(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={isListening ? stopListening : startListening}
+              disabled={!isSupported}
+            >
+              {isListening ? <MicOff className="mr-2 h-4 w-4" /> : <Mic className="mr-2 h-4 w-4" />}
+              {isListening ? "Stop mic" : "Use microphone"}
+            </Button>
+            {!isSupported ? (
+              <p className="text-sm text-muted-foreground">Speech-to-text is not supported in this browser.</p>
+            ) : null}
           </div>
-        ) : null}
-        <Button disabled={loading || answer.length < 10} onClick={submitAnswer}>
-          {loading ? "Evaluating..." : index === questions.length - 1 ? "Finish interview" : "Next question"}
+        </div>
+        {error ? <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{error}</div> : null}
+        <Button disabled={loading || answer.trim().length < 10} onClick={submitAnswer}>
+          {loading ? "Saving answer..." : index === questions.length - 1 ? "Finish interview" : "Next question"}
         </Button>
       </CardContent>
     </Card>

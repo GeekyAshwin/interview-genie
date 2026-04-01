@@ -8,6 +8,7 @@ interface HistoryItem {
   technology: string;
   customTechnology: string | null;
   totalScore: number;
+  totalQuestions: number;
   createdAt: Date;
 }
 
@@ -27,7 +28,7 @@ export function InterviewHistoryTable({ interviews }: { interviews: HistoryItem[
           {interviews.map((interview) => (
             <tr key={interview.id} className="border-t border-border/60">
               <td className="px-4 py-4">{interview.customTechnology || interview.technology}</td>
-              <td className="px-4 py-4">{formatScore(interview.totalScore)}</td>
+              <td className="px-4 py-4">{formatScore(interview.totalScore, interview.totalQuestions * 10)}</td>
               <td className="px-4 py-4">{format(new Date(interview.createdAt), "dd MMM yyyy")}</td>
               <td className="px-4 py-4">
                 <div className="flex flex-wrap gap-2">

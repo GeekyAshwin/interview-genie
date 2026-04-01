@@ -30,6 +30,10 @@ export default async function InterviewResultPage({ params }: { params: { interv
     notFound();
   }
 
+  const totalPossibleScore = interview.totalQuestions * 10;
+  const percentageScore = totalPossibleScore ? Math.round((interview.totalScore / totalPossibleScore) * 100) : 0;
+  const genieCoinsAwarded = percentageScore >= 75 ? 50 : 0;
+
   return (
     <AppShell>
       <div className="grid gap-6">
@@ -37,7 +41,7 @@ export default async function InterviewResultPage({ params }: { params: { interv
           <CardHeader>
             <CardTitle>Interview report</CardTitle>
             <CardDescription>
-              {interview.customTechnology || interview.technology} - {interview.interviewType} - {interview.totalScore}/200
+              {interview.customTechnology || interview.technology} - {interview.interviewType} - {interview.totalScore}/{totalPossibleScore}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
@@ -47,6 +51,39 @@ export default async function InterviewResultPage({ params }: { params: { interv
             <Button asChild variant="outline">
               <Link href="/history">Back to history</Link>
             </Button>
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardDescription>Final score</CardDescription>
+              <CardTitle>
+                {interview.totalScore}/{totalPossibleScore}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardDescription>Performance summary</CardDescription>
+              <CardTitle>{percentageScore}%</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardDescription>Reward</CardDescription>
+              <CardTitle>{genieCoinsAwarded ? `+${genieCoinsAwarded} GenieCoins` : "No bonus this round"}</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>AI feedback</CardTitle>
+            <CardDescription>Overall interview summary and coaching generated after the full session.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm leading-7 text-muted-foreground">{interview.report?.summary ?? "Your interview summary is being prepared."}</p>
           </CardContent>
         </Card>
 
@@ -65,7 +102,7 @@ export default async function InterviewResultPage({ params }: { params: { interv
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Weaknesses</CardTitle>
+              <CardTitle>Improvements</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(interview.report?.weaknesses ?? []).map((item) => (
@@ -79,8 +116,22 @@ export default async function InterviewResultPage({ params }: { params: { interv
 
         <Card>
           <CardHeader>
-            <CardTitle>Per-question evaluation</CardTitle>
-            <CardDescription>Review every answer with AI scoring and coaching.</CardDescription>
+            <CardTitle>Suggested topics to study</CardTitle>
+            <CardDescription>Focused follow-up topics based on your completed interview.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            {(interview.report?.suggestedTopics ?? []).map((item) => (
+              <div key={item} className="rounded-2xl border p-4 text-sm">
+                {item}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Detailed review</CardTitle>
+            <CardDescription>Answer breakdown generated after the interview is complete.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {interview.answers.map((answer) => (

@@ -57,7 +57,7 @@ export default async function DashboardPage() {
           <Card>
             <CardHeader>
               <CardDescription>Average score</CardDescription>
-              <CardTitle>{averageScore}/200</CardTitle>
+              <CardTitle>{averageScore}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
@@ -88,7 +88,11 @@ export default async function DashboardPage() {
               <CardDescription>Latest scores across mock interview attempts.</CardDescription>
             </CardHeader>
             <CardContent>
-              <PerformanceChart scores={interviews.map((item) => item.totalScore / 2)} />
+              <PerformanceChart
+                scores={interviews.map((item) =>
+                  item.totalQuestions ? Math.round((item.totalScore / (item.totalQuestions * 10)) * 100) : 0
+                )}
+              />
             </CardContent>
           </Card>
         </div>
